@@ -1,7 +1,6 @@
 import java.io.File;
-import java.io.IOException;
-import javax.sound.sampled.*;
 import java.util.*;
+import javax.sound.sampled.*;
 
 public class MusicPlayer {
     private static Clip clip;
@@ -14,14 +13,13 @@ public class MusicPlayer {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
-        // Get the current project directory
         File projectDir = new File(System.getProperty("user.dir"));
         System.out.println("🎧 Project Directory: " + projectDir.getAbsolutePath());
 
-        // Load all .wav files in the project directory
         File[] files = projectDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".wav"));
         if (files == null || files.length == 0) {
             System.out.println("⚠ No .wav files found in the project directory!");
+            scanner.close();
             return;
         }
 
@@ -29,26 +27,11 @@ public class MusicPlayer {
         loadSong(currentSongIndex);
 
         String response = "";
-        while (!response.equals("Q")) {
+        while (!response.equalsIgnoreCase("Q")) {
             System.out.print("\033[H\033[2J"); // Clear screen
             System.out.flush();
 
-            System.out.println("╔════════════════════════════════════════╗");
-            System.out.println("║           🎵 JAVA MUSIC PLAYER         ║");
-            System.out.println("╠════════════════════════════════════════╣");
-            System.out.printf("║ Now Playing: %-25s ║\n", playlist.get(currentSongIndex).getName());
-            System.out.println("╠════════════════════════════════════════╣");
-            System.out.println("║ Commands:                              ║");
-            System.out.println("║ P  = ▶ Play                            ║");
-            System.out.println("║ PA = ⏸ Pause                           ║");
-            System.out.println("║ RS = 🔄 Resume                          ║");
-            System.out.println("║ S  = ⏹ Stop                            ║");
-            System.out.println("║ R  = 🔁 Reset                           ║");
-            System.out.println("║ N  = ⏭ Next Song                       ║");
-            System.out.println("║ B  = ⏮ Previous Song                   ║");
-            System.out.println("║ V  = 🔊 Volume Control                  ║");
-            System.out.println("║ Q  = ❌ Quit                            ║");
-            System.out.println("╚════════════════════════════════════════╝");
+            showMenu();
             System.out.print("Enter your choice: ");
             response = scanner.nextLine().trim().toUpperCase();
 
@@ -65,7 +48,7 @@ public class MusicPlayer {
                 default: System.out.println("⚠ Invalid choice. Please try again.");
             }
 
-            if (!response.equals("Q")) {
+            if (!response.equalsIgnoreCase("Q")) {
                 System.out.println("\nPress Enter to continue...");
                 scanner.nextLine();
             }
@@ -74,9 +57,7 @@ public class MusicPlayer {
     }
 
     private static void loadSong(int index) throws Exception {
-        if (clip != null && clip.isOpen()) {
-            clip.close();
-        }
+        if (clip != null && clip.isOpen()) clip.close();
         audioStream = AudioSystem.getAudioInputStream(playlist.get(index));
         clip = AudioSystem.getClip();
         clip.open(audioStream);
@@ -101,9 +82,7 @@ public class MusicPlayer {
             clip.start();
             isPaused = false;
             System.out.println("🔄 Resumed.");
-        } else {
-            System.out.println("⚠ Song is not paused!");
-        }
+        } else System.out.println("⚠ Song is not paused!");
     }
 
     private static void stop() {
@@ -133,10 +112,18 @@ public class MusicPlayer {
     private static void changeVolume(Scanner scanner) {
         try {
             FloatControl volumeControl = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
-            System.out.print("🔊 Enter volume (-80 to 6): ");
-            float volume = Float.parseFloat(scanner.nextLine());
-            volumeControl.setValue(volume);
-            System.out.println("✅ Volume set to " + volume + " dB");
+            float min = volumeControl.getMinimum();
+            float max = volumeControl.getMaximum();
+
+            System.out.print("🔊 Enter volume (0% - 100%): ");
+            int percent = Integer.parseInt(scanner.nextLine());
+            if (percent < 0) percent = 0;
+            if (percent > 100) percent = 100;
+
+            float volumeDb = min + (max - min) * (percent / 100f);
+            volumeControl.setValue(volumeDb);
+
+            System.out.println("✅ Volume set to " + percent + "%");
         } catch (Exception e) {
             System.out.println("⚠ Volume control not supported on this system.");
         }
@@ -145,5 +132,30 @@ public class MusicPlayer {
     private static void quit() {
         clip.close();
         System.out.println("👋 Goodbye!");
+    }
+
+    // ----- MODERN TABLE-STYLE MENU -----
+    private static void showMenu() {
+        String songName = playlist.get(currentSongIndex).getName();
+
+        System.out.println("\n🎵 JAVA MUSIC PLAYER\n");
+        System.out.println("Now Playing: " + songName + "\n");
+
+        String format = "%-5s | %-20s%n"; // Key column + Action column
+        System.out.println("─────────────────────────────");
+        System.out.printf(format, "Key", "Action");
+        System.out.println("─────────────────────────────");
+
+        System.out.printf(format, "P", "▶ Play");
+        System.out.printf(format, "PA", "⏸ Pause");
+        System.out.printf(format, "RS", "🔄 Resume");
+        System.out.printf(format, "S", "⏹ Stop");
+        System.out.printf(format, "R", "🔁 Reset");
+        System.out.printf(format, "N", "⏭ Next Song");
+        System.out.printf(format, "B", "⏮ Previous Song");
+        System.out.printf(format, "V", "🔊 Volume Control");
+        System.out.printf(format, "Q", "❌ Quit");
+
+        System.out.println("─────────────────────────────");
     }
 }
